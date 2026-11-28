@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -56,6 +57,7 @@ var (
 	failedKey   string // retried a minute after failing
 	failedAt    time.Time
 	surveyHTTP  = &http.Client{Timeout: 2 * time.Minute}
+	cdsDown     atomic.Int64 // when hips2fits last failed, Unix ns
 )
 
 // survey is the field cut from s.Survey as 0–1 RGB, w×h×3, or nil until its
@@ -141,7 +143,7 @@ func fetchFirst(ctx context.Context, surveys string, ra0, dec0 float64) (*image.
 	list := strings.Split(surveys, ",")
 	for i, survey := range list {
 		last := i == len(list)-1
-		img, err := fetchTile(ctx, tileURL(survey, ra0, dec0, !last))
+		img, err := fetchSurvey(ctx, survey, ra0, dec0, !last)
 		switch {
 		case err != nil && (last || ctx.Err() != nil):
 			return nil, err
@@ -159,6 +161,26 @@ func fetchFirst(ctx context.Context, surveys string, ra0, dec0 float64) (*image.
 	}
 
 	return nil, errors.New("no survey") // unreachable: the last one returns
+}
+
+// fetchSurvey fetches survey's tile about ra0, dec0 (as PNG when png is
+// set) from hips2fits or the Legacy Survey viewer; when hips2fits fails for
+// a survey with a mirror (HiPSMirrors) it is made from the mirror's tiles,
+// and for a minute after hips2fits is not asked first (CDS is sometimes
+// down, and each tile would wait out its timeout).
+func fetchSurvey(ctx context.Context, survey string, ra0, dec0 float64, png bool) (*image.RGBA, error) {
+	mirror, ok := HiPSMirrors[survey]
+	if ok && time.Since(time.Unix(0, cdsDown.Load())) < time.Minute {
+		return hipsCutout(ctx, mirror, ra0, dec0, tileFov/tilePx, tilePx, tilePx)
+	}
+	img, err := fetchTile(ctx, tileURL(survey, ra0, dec0, png))
+	if err == nil || !ok || ctx.Err() != nil {
+		return img, err
+	}
+	log.Printf("sky survey: %v, trying %s", err, mirror)
+	cdsDown.Store(time.Now().UnixNano())
+
+	return hipsCutout(ctx, mirror, ra0, dec0, tileFov/tilePx, tilePx, tilePx)
 }
 
 // blank is the fraction of img that is exact black, a survey's gaps.

@@ -7,6 +7,8 @@ frames, mosaics, schedules, Wi-Fi and camera settings, and saving the final
 image. It is a clean-room Go reimplementation of the Origin app's
 telescope protocol; it contains no Celestron code, artwork or sky data.
 
+![Nightglass against origin-fake: the Planetarium, a target, go-to, imaging M 31 and the final image](demo.gif)
+
 ## Layout
 
 | Path | What |
@@ -58,7 +60,9 @@ as a stack deepens.
 
 For real sky in the frames, `-sky` cuts 2.5° tiles from a HiPS survey via CDS
 hips2fits, or from the DESI Legacy Survey viewer with `legacy:<layer>`, in the
-background (network needed; procedural stars stand in until a tile arrives):
+background (network needed; procedural stars stand in until a tile arrives).
+When CDS does not answer, `CDS/P/DSS2/color` tiles are made from ESA's mirror
+of its HiPS (`skies.esac.esa.int/DSSColor`) instead:
 
 ```sh
 go run ./cmd/origin-fake -sky CDS/P/DSS2/color
@@ -75,6 +79,7 @@ sh scripts/smoke.sh     # the GUI in Wails server mode against origin-fake
 sh scripts/e2e.sh       # GUI tests: the frontend in headless Chrome (CHROME=… if not found)
 task check              # all of the above, as CI runs them
 task lint               # format, then golangci-lint (must report 0 issues)
+task demo               # re-render demo.gif (headless Chrome, ffmpeg, gifsicle, network)
 ```
 
 ## Releases

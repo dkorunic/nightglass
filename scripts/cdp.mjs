@@ -64,6 +64,7 @@ export async function launch(url) {
   await send("Runtime.enable");
   const page = {
     errors: logs,
+    send, // any other DevTools method, e.g. Page.captureScreenshot (demo.mjs)
     // js evaluates the test's own expression in the test page
     // (Runtime.evaluate) and returns its value.
     async js(expr) {

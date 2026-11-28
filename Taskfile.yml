@@ -130,6 +130,11 @@ tasks:
     cmds:
       - sh scripts/e2e.sh
 
+  demo:
+    desc: Re-render demo.gif against origin-fake with a survey sky (network, ffmpeg, gifsicle, Chrome)
+    cmds:
+      - sh scripts/demo.sh
+
   check:
     desc: Everything CI runs
     cmds:
