@@ -4,14 +4,15 @@
 // The Planetarium of Celestron's web client, in Nightglass's own drawing:
 // a circular field of the sky seen from the observer's place, now or at a
 // chosen time, with its stars (the Yale Bright Star Catalogue), the
-// constellations, the chosen target list, the Sun, Moon and planets, the
+// constellations, every embedded catalog's objects (the chosen target list
+// highlighted), the Sun, Moon and planets, the
 // guide lines, the target and the telescope. Go places every point (as the
 // target table's); this projects and draws them. A click chooses a
 // target; Center Target and Center Telescope turn the view to them.
 import { Events } from "/wails/runtime.js";
 import { $, $$, act, showPane, stored } from "./ui.js";
 import { lastMount, pos, rows, select, selected, setSettings, settings } from "./app.js";
-import { commonName, dms, sexa, skyProject, skyScale, starColor, starRadius, targetFor, zoneOffset, zonedTime } from "./targets.js";
+import { commonName, dms, sexa, skyObjectLabeled, skyObjectShown, skyProject, skyScale, starColor, starRadius, targetFor, zoneOffset, zonedTime } from "./targets.js";
 
 const canvas = $("#sky"), ctx = canvas.getContext("2d");
 // The web client's opening view: south, 45° up, a 180° field.
@@ -20,6 +21,8 @@ let chart = null; // SkyChart: stars, names, constellations, guide paths
 let places = []; // SkyPositions, in SkyChart's order
 let solar = { rows: [], pos: [] }; // SkyBodies: the Moon, planets and the Sun
 let listPos = null; // the target list's places at a chosen time (else app.js's pos)
+let objs = null; // SkyObjects: every catalog's objects, once per place
+let objPos = []; // SkyObjectPositions
 let star = null; // a star chosen as the target: { name, ra, dec }
 
 // What to draw, per viewer (the web client's display options).
@@ -97,8 +100,10 @@ $("#sky-width").onchange = () => { view.fov = Math.min(Math.max(Number($("#sky-w
 // ---- data: the chart once, the places every 30 s or on a new time ----
 async function refresh() {
   chart ??= await act("SkyChart");
+  objs ??= await act("SkyObjects");
   const t = at();
   places = (await act("SkyPositions", t)) || [];
+  objPos = (await act("SkyObjectPositions", t)) || [];
   const b = await act("SkyBodies", t); // without changing the chosen list
   solar = { rows: b?.Rows || [], pos: b?.Places || [] };
   listPos = t ? (await act("PositionsAt", $("#catalog").value, t)) || [] : null;
@@ -254,6 +259,26 @@ function paintSky(P, w, h) {
     });
     ctx.textAlign = "start";
     ctx.font = "11px system-ui, sans-serif";
+  }
+  // Every catalog's objects, dimmer, as many as the field keeps readable;
+  // the chosen list's are drawn below, brighter.
+  const chosen = $("#catalog").value;
+  if (show.dso && show.allcat && objs && objPos.length) {
+    ctx.strokeStyle = "rgba(150,158,180,0.55)";
+    ctx.fillStyle = "rgba(150,158,180,0.7)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < objs.Names.length; i++) {
+      const list = objs.Lists[objs.List[i]];
+      if (list === chosen || !skyObjectShown(objs.Mag[i], objs.Size[i], view.fov)) continue;
+      const p = P(objPos[2 * i], objPos[2 * i + 1]);
+      if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
+      symbol(p[0], p[1], objs.Types[objs.Type[i]]);
+      if (skyObjectLabeled(objs.Mag[i], objs.Size[i], view.fov)) {
+        const cn = objs.Commons[i];
+        const label = [show.dnames && (cn || (!show.dnos && objs.Names[i])), show.dnos && objs.Names[i]].filter(Boolean).join(", ");
+        if (label) ctx.fillText(label, p[0] + 7, p[1] + 4);
+      }
+    }
   }
   // The chosen target list: names, catalogue numbers or both.
   const lp = listPos ?? pos;
@@ -431,12 +456,29 @@ async function pick(e) {
   const lp = listPos ?? pos;
   if (show.dso && lp.length) rows.forEach((_, i) => near(lp[2 * i], lp[2 * i + 1], 10, { row: i }));
   if (show.solar) solar.rows.forEach((s, i) => s.Type !== "Sun" && near(solar.pos[2 * i], solar.pos[2 * i + 1], 12, { body: s.Name }));
+  // Another catalog's object, as drawn, when nothing of the chosen list is nearer.
+  if (!best && show.dso && show.allcat && objs) {
+    for (let i = 0; i < objs.Names.length; i++) {
+      if (skyObjectShown(objs.Mag[i], objs.Size[i], view.fov)) near(objPos[2 * i], objPos[2 * i + 1], 10, { obj: i });
+    }
+  }
   if (!best && chart && show.stars) {
     for (let i = 0; i < chart.Stars.length / 4; i++) if (chart.Stars[4 * i + 2] <= 6.5) near(places[2 * i], places[2 * i + 1], 8, { star: i });
   }
   if (!best) return;
   const w = best.what;
   if (w.row != null) return select(w.row);
+  if (w.obj != null) {
+    // Chosen from its own list (or All catalogs, which holds it too).
+    const list = objs.Lists[objs.List[w.obj]], name = objs.Names[w.obj];
+    if ($("#catalog").value !== "" && $("#catalog").value !== list) {
+      $("#catalog").value = list;
+      await $("#catalog").onchange();
+    }
+    const i = rows.findIndex((row) => row.Catalog === list && row.Name === name);
+    if (i >= 0) select(i);
+    return;
+  }
   if (w.body) {
     // A body of the Solar System list, chosen from that list.
     if ($("#catalog").value !== "Solar System") {

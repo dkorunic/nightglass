@@ -91,3 +91,49 @@ func TestSlewLimitMax(t *testing.T) {
 	}
 	t.Skip("nothing above 40° now")
 }
+
+// Every catalog's objects, once per place, the best known name first.
+func TestSkyObjects(t *testing.T) {
+	a, _ := newApp(t)
+	o := a.SkyObjects()
+	n := len(o.Names)
+	if n < 30000 || len(o.Commons) != n || len(o.List) != n || len(o.Type) != n || len(o.Mag) != n || len(o.Size) != n {
+		t.Fatalf("%d objects, columns %d %d %d %d %d", n, len(o.Commons), len(o.List), len(o.Type), len(o.Mag), len(o.Size))
+	}
+	total := 0
+	for _, l := range a.cat.Lists() {
+		if l != catalog.SolarSystem {
+			total += len(a.cat.Get(l))
+		}
+	}
+	if n >= total {
+		t.Errorf("%d objects of %d: none merged", n, total)
+	}
+	// M 31 is also NGC 224: shown once, as Messier's.
+	m31 := 0
+	for i, name := range o.Names {
+		if name == "M 31" && o.Lists[o.List[i]] == "Messier" {
+			m31++
+			if o.Commons[i] != "Andromeda Galaxy" {
+				t.Errorf("M 31 common name %q", o.Commons[i])
+			}
+		}
+		if name == "NGC 224" {
+			t.Error("NGC 224 drawn beside M 31")
+		}
+	}
+	if m31 != 1 {
+		t.Errorf("M 31 %d times", m31)
+	}
+	// Catalogues place the North America Nebula's centre 11′ apart; its
+	// names make it one object, Caldwell's.
+	for i, name := range o.Names {
+		if name == "NGC 7000" {
+			t.Errorf("NGC 7000 from %s beside C 20", o.Lists[o.List[i]])
+		}
+	}
+	setSettings(t, a, func(st *Settings) { st.LatDeg, st.LonDeg = 45.8, 16 })
+	if p := a.SkyObjectPositions(""); len(p) != 2*n {
+		t.Errorf("%d places for %d objects", len(p)/2, n)
+	}
+}

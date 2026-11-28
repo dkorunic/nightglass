@@ -215,6 +215,23 @@ test("planetarium: the sky, a target chosen, Center", async () => {
   await p.until(`/^\\d+° × 60°$|^60° × \\d+°$/.test(${q("#sky-fov")}.textContent)`);
 });
 
+test("planetarium: every catalog's objects, chosen from its own list", async () => {
+  await click(".tab[data-pane='mp-planetarium']");
+  await p.js(`(async () => {
+    const { call } = await import("/ui.js");
+    const [alt, az] = await call("AltAzOf", 314.8208, 44.5167, ""); // the North America Nebula, as Caldwell places it
+    const set = (id, v) => { const e = document.querySelector(id); e.value = v; e.dispatchEvent(new Event("change")); };
+    set("#sky-az", az); set("#sky-alt", alt); set("#sky-width", 5);
+  })()`);
+  await new Promise((r) => setTimeout(r, 500));
+  await p.js(`(() => {
+    const c = document.querySelector("#sky"), r = c.getBoundingClientRect();
+    for (const t of ["pointerdown", "pointerup"]) c.dispatchEvent(new PointerEvent(t, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, bubbles: true }));
+  })()`);
+  // Merged with NGC 7000, it is Caldwell's C 20, chosen from that list.
+  await p.until(`${q("#catalog")}.value === "Caldwell" && /^C 20/.test(${q("#selected")}.textContent)`, 10000);
+});
+
 test("no page errors", () => {
   assert.deepEqual(p.errors, []);
 });

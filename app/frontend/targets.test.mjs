@@ -4,7 +4,7 @@
 // Run: node --test app/frontend/targets.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CROP_RATIOS, celsius, composeButton, mosaicAction, mosaicDetail, mosaicSize, shareExposure, tileKind, tileStatus, adjustPixels, batteryPercent, batteryText, cameraLocks, canCancel, canFinish, captureLabel, chargerText, cropRect, darkMessage, dewText, dms, fileStatus, filterLabel, focusSteps, gotoMode, guiderText, isImagingState, key, latLon, offsetIn, polarText, prepare, reframeText, serial, sexa, sliderEdit, stretchEnabled, stretchLabel, targetFor, updateButton, updateText, view, zoomAt , polarOffset, angle, clock, calendar, tonightRows, imageStats, wifiMode, wifiBars, wifiSecurity, exposureAt, exposurePos, isoAt, isoPos, exposureText, visibilityText, scheduleStarts, byVisibility, zoneClock, skyProject, skyScale, starRadius, starColor, commonName, zoneOffset, zonedTime } from "./targets.js";
+import { CROP_RATIOS, celsius, composeButton, mosaicAction, mosaicDetail, mosaicSize, shareExposure, tileKind, tileStatus, adjustPixels, batteryPercent, batteryText, cameraLocks, canCancel, canFinish, captureLabel, chargerText, cropRect, darkMessage, dewText, dms, fileStatus, filterLabel, focusSteps, gotoMode, guiderText, isImagingState, key, latLon, offsetIn, polarText, prepare, reframeText, serial, sexa, sliderEdit, stretchEnabled, stretchLabel, targetFor, updateButton, updateText, view, zoomAt , polarOffset, angle, clock, calendar, tonightRows, imageStats, wifiMode, wifiBars, wifiSecurity, exposureAt, exposurePos, isoAt, isoPos, exposureText, visibilityText, scheduleStarts, byVisibility, zoneClock, skyProject, skyScale, starRadius, starColor, commonName, zoneOffset, zonedTime, skyObjectShown, skyObjectLabeled } from "./targets.js";
 
 test("sexa", () => {
   assert.equal(sexa("5 35 17"), 5 + 35 / 60 + 17 / 3600);
@@ -390,4 +390,18 @@ test("planetarium names and zoned times", () => {
   assert.equal(zonedTime("2026-07-15", "22:30", "Europe/Zagreb"), Date.UTC(2026, 6, 15, 20, 30));
   assert.equal(zonedTime("2026-01-15", "05:00:30", "America/Chicago"), Date.UTC(2026, 0, 15, 11, 0, 30));
   assert.equal(zonedTime("2026-11-28", "12:00", "UTC"), Date.UTC(2026, 10, 28, 12));
+});
+
+test("planetarium all-catalog layer by field", () => {
+  assert.equal(skyObjectShown(3.4, 178, 180), true); // M 31 always
+  assert.equal(skyObjectShown(11, 2, 180), false);
+  assert.equal(skyObjectShown(10, 2, 40), true);
+  assert.equal(skyObjectShown(99, 50, 90), true); // a large dark nebula
+  assert.equal(skyObjectShown(99, 5, 90), false);
+  assert.equal(skyObjectShown(99, 0, 5), true); // narrow: everything
+  assert.equal(skyObjectShown(99, 60, 180), false); // a dark cloud, at the widest
+  assert.equal(skyObjectLabeled(5.8, 0, 60), true);
+  assert.equal(skyObjectLabeled(10, 3, 15), false);
+  assert.equal(skyObjectLabeled(99, 200, 15), true); // large in the field
+  assert.equal(skyObjectLabeled(14, 1, 5), true);
 });

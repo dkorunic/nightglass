@@ -594,3 +594,18 @@ export function zonedTime(date, time, zone) {
   const first = local - zoneOffset(local, zone) * 60000;
   return local - zoneOffset(first, zone) * 60000; // again, across a change of offset
 }
+
+// skyObjectShown keeps the Planetarium's all-catalog layer readable: the
+// wider the field, the brighter (or, magnitude unknown, the larger) an
+// object must be to be drawn. mag 99: not known; size in arcminutes.
+export function skyObjectShown(mag, size, fov) {
+  if (fov < 10) return true;
+  const [m, s] = fov >= 120 ? [7, 120] : fov >= 60 ? [9, 45] : fov >= 30 ? [10.5, 15] : [12, 4];
+  return mag < 99 ? mag <= m : size >= s;
+}
+// skyObjectLabeled names fewer still: bright objects, or ones large in the
+// field, and all of them only when it is narrow.
+export function skyObjectLabeled(mag, size, fov) {
+  if (fov <= 8) return true;
+  return mag < 99 ? mag <= (fov <= 30 ? 9 : 6) : size >= (fov * 60) / 6;
+}
