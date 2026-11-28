@@ -2,8 +2,9 @@
 
 A desktop controller for the Celestron Origin smart telescope, for macOS,
 Linux and Windows: discovery, status, initialize/align, go-to from 34 deep-sky
-catalogs, manual slew, focus, imaging with live and stacked frames, and saving
-the final image. It is a clean-room Go reimplementation of the Origin app's
+catalogs, a Planetarium, manual slew, focus, imaging with live and stacked
+frames, mosaics, schedules, Wi-Fi and camera settings, and saving the final
+image. It is a clean-room Go reimplementation of the Origin app's
 telescope protocol; it contains no Celestron code, artwork or sky data.
 
 ## Layout
@@ -12,7 +13,7 @@ telescope protocol; it contains no Celestron code, artwork or sky data.
 |---|---|
 | `origin/` | protocol: WebSocket client, commands, image download, discovery |
 | `origin/fake/` | in-process fake Origin for tests, procedural and survey sky frames |
-| `catalog/` | the astro-recommender target lists (packed gob), alt/az, Solar System, Sun & Moon times, framing of large nebulae |
+| `catalog/` | the astro-recommender target lists (packed gob), alt/az, Solar System, Sun & Moon times, rise/transit/set, framing of large nebulae, the Planetarium's stars and constellations |
 | `app/control/` | the GUI's Go side (no Wails import, tests anywhere) |
 | `app/` | Wails v3 window and the HTML/CSS/JS frontend |
 | `cmd/originctl/` | CLI with every GUI action |
@@ -48,7 +49,8 @@ The fake announces itself for discovery (`-announce 0` turns it off; a second
 one on another port, e.g. `-listen 127.0.0.1:8081`, brings up the picker),
 moves its mount for go-tos, the slew pad and Reframe, focuses (stars blur
 off focus), reboots or powers down when told to (`-reboot` sets how long a
-reboot takes), offers a flat panel with `-elpanel`, configurable optics with
+reboot takes), offers a flat panel with `-elpanel`, a cooled camera with
+`-cooled`, no dew heater with `-dewheater=false`, configurable optics with
 `-optics` (an Origin's are fixed), Wi-Fi networks to join, imaging lists
 (Schedules) and video capture, and serves star fields of
 where it points (with the position in each image's notification), less noisy
@@ -141,9 +143,9 @@ Run against a real Origin, from the GUI and once with `originctl`. Items marked
    the focuser within its limits, only while idle; Auto runs autofocus.
    **Verify** `Focuser/GetPositionLimits` and the stretch sliders change the
    stacked images.
-7. Pick a target above the lowest go-to altitude (Settings, 0° by default):
-   Go to slews there (J2000 coordinates, unprecessed); below it Go to is
-   disabled. Go to and slewing are refused while the telescope is imaging.
+7. Pick a target above the lowest go-to altitude (Mount → Min Altitude, 0°
+   by default): Go to slews there (J2000 coordinates, unprecessed); below
+   it, or above a Max Altitude when one is set, Go to is refused. Go to and slewing are refused while the telescope is imaging.
 8. Image (as in the app, it images where the telescope points, so go to the
    target first; the run is named after the selection only within about 1°
    of where the telescope points, else after what is there): live frames,
@@ -287,8 +289,9 @@ Run against a real Origin, from the GUI and once with `originctl`. Items marked
 43. Defaults are Celestron's web client's: a new run keeps raw images on the
     Origin (check the run's folder for `Light*.fits`), manual imaging uses
     10 s at ISO 1000, a new mosaic is 3° × 3° with 600 s tiles. **Verify**
-    autofocus with `UseFineFocus` (sent as the web client does) still
-    converges as the app's did.
+    autofocus with `UseFineFocus` (Focuser → Fine, the web client's
+    default) still converges as the app's did, and that Rough
+    (`UseFineFocus` false) searches a wider range.
 44. Wi-Fi tab: the mode, IP address and both lists match the Origin (a
     dual-band router listed once); joining a known, an open and a secured
     network moves the Origin there; a wrong passphrase shows "[Bad
@@ -317,7 +320,17 @@ Run against a real Origin, from the GUI and once with `originctl`. Items marked
 51. Planetarium: the telescope's reticle sits on the star it points at after
     alignment (the mount's own Alt/Azm), a clicked object or star becomes
     the target and Goto Target slews to it, and Center Target / Center
-    Telescope turn the view to them.
+    Telescope turn the view to them. Every catalog's objects are drawn (one
+    per object, the chosen list on top; All Catalogs hides the rest), and
+    clicking one selects it from its own list.
+52. Mount tab: Goto Coords slews to typed J2000 coordinates, Stop Slewing
+    stops it, Recenter reframes on a click in the live view, and **verify**
+    Enable Sidereal Tracking (`Mount/EnableTracking`) starts and stops
+    tracking as `Mount/GetStatus` `IsTracking` reports.
+53. Focuser tab: Move To and the jog rate move the focuser and its velocity
+    shows while it moves; **verify** Calibrate Focuser
+    (`TaskController/CalibrateFocuser`) finds the travel and updates
+    `Focuser/GetPositionLimits`, and that HaltTasks stops it.
 
 ## License
 
