@@ -106,6 +106,10 @@ type Client struct {
 	// OnMalformed, if set, receives frames that are not a JSON object (they
 	// are otherwise dropped). It runs on the read loop and must not block.
 	OnMalformed func(raw []byte, err error)
+	// Trace, if set, receives every frame sent (out) and received, as
+	// NewTrace records them. It runs on the read loop and on the sending
+	// goroutines, so it must be safe for concurrent use and not block.
+	Trace func(out bool, frame []byte)
 
 	conn    *websocket.Conn
 	pending map[int]chan Message
@@ -245,6 +249,9 @@ func (c *Client) read(ctx context.Context, conn *websocket.Conn) error {
 		if err != nil {
 			return err
 		}
+		if c.Trace != nil {
+			c.Trace(false, b)
+		}
 		m, err := parse(b)
 		if err != nil {
 			if c.OnMalformed != nil {
@@ -352,6 +359,11 @@ func (c *Client) Send(ctx context.Context, dest, cmd string, payload map[string]
 	}
 	ctx, cancel := context.WithTimeout(ctx, orDefault(c.Timeout, 10*time.Second))
 	defer cancel()
+	// Recorded before the write, so a fast Response never precedes its
+	// command in the recording.
+	if c.Trace != nil {
+		c.Trace(true, b)
+	}
 	if err := conn.Write(ctx, websocket.MessageText, b); err != nil {
 		c.forget(seq)
 
@@ -402,6 +414,9 @@ func (c *Client) Post(ctx context.Context, dest, cmd string, payload map[string]
 	}
 	ctx, cancel := context.WithTimeout(ctx, orDefault(c.Timeout, 10*time.Second))
 	defer cancel()
+	if c.Trace != nil {
+		c.Trace(true, b)
+	}
 	if err := conn.Write(ctx, websocket.MessageText, b); err != nil {
 		return fmt.Errorf("%w: %w", ErrDisconnected, err)
 	}

@@ -133,6 +133,7 @@ type App struct {
 	httpc       *http.Client
 	now         func() time.Time
 	tune        func(*origin.Client) // tests shorten timings here
+	rec         sessionRecorder      // System → Record Session, NIGHTGLASS_RECORD
 
 	client *origin.Client
 	stop   context.CancelFunc
@@ -231,6 +232,13 @@ func New(settingsPath string, emit func(event string, data any)) (*App, error) {
 	a.settings, err = LoadSettings(settingsPath)
 	if err != nil {
 		a.warnings = append(a.warnings, err.Error())
+	}
+	// NIGHTGLASS_RECORD=FILE records from the start, appending to FILE, as
+	// System → Record Session does into SaveDir.
+	if path := os.Getenv("NIGHTGLASS_RECORD"); path != "" {
+		if err := a.rec.start(path, false); err != nil {
+			a.warnings = append(a.warnings, "Recording: "+err.Error())
+		}
 	}
 
 	return a, nil
@@ -419,6 +427,7 @@ func (a *App) Connect(host string) error {
 	// (reconnectOrigin → connectOrigin), as Run's end does below.
 	c.GiveUp = true
 	c.DialTimeout, c.MinBackoff, c.MaxBackoff = 60*time.Second, time.Millisecond, 10*time.Second
+	c.Trace = a.rec.frame
 	if a.tune != nil {
 		a.tune(c)
 	}

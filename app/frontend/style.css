@@ -94,6 +94,10 @@ input[type="range"], progress { accent-color: var(--accent); }
 /* The app tints its run buttons red while imaging. */
 #finish-imaging.running:not(:disabled) { box-shadow: 0 0 0 2px var(--running); }
 @keyframes blink { 50% { opacity: 0; } }
+/* Record Session is on: a red dot, so a forgotten recording is seen. */
+#rec-badge { color: var(--danger); font-weight: 700; font-size: var(--fs-xs); }
+#rec-badge::before { content: "\25CF\00A0"; animation: blink 2s step-start infinite; }
+#record-session.recording { box-shadow: 0 0 0 2px var(--danger); }
 
 /* ---- Lower area: control panel and main panel ---- */
 #lower { flex: 1; display: flex; min-height: 0; }

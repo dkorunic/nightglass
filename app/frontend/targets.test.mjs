@@ -4,7 +4,7 @@
 // Run: node --test app/frontend/targets.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CROP_RATIOS, celsius, composeButton, mosaicAction, mosaicDetail, mosaicSize, shareExposure, tileKind, tileStatus, adjustPixels, batteryPercent, batteryText, cameraLocks, canCancel, canFinish, captureLabel, chargerText, cropRect, darkMessage, dewText, dms, fileStatus, filterLabel, focusSteps, gotoMode, guiderText, isImagingState, key, latLon, offsetIn, polarText, prepare, reframeText, serial, sexa, sliderEdit, stretchEnabled, stretchLabel, targetFor, updateButton, updateText, view, zoomAt , polarOffset, angle, clock, calendar, tonightRows, imageStats, wifiMode, wifiBars, wifiSecurity, exposureAt, exposurePos, isoAt, isoPos, exposureText, visibilityText, scheduleStarts, byVisibility, zoneClock, skyProject, skyScale, starRadius, starColor, commonName, zoneOffset, zonedTime, skyObjectShown, skyObjectLabeled } from "./targets.js";
+import { CROP_RATIOS, celsius, composeButton, mosaicAction, mosaicDetail, mosaicSize, shareExposure, tileKind, tileStatus, adjustPixels, batteryPercent, batteryText, cameraLocks, canCancel, canFinish, captureLabel, chargerText, cropRect, darkMessage, dewText, dms, fileStatus, filterLabel, focusSteps, gotoMode, guiderText, isImagingState, key, latLon, offsetIn, polarText, prepare, reframeText, serial, sexa, sliderEdit, stretchEnabled, stretchLabel, targetFor, updateButton, updateText, view, zoomAt , polarOffset, angle, clock, calendar, tonightRows, imageStats, wifiMode, wifiBars, wifiSecurity, exposureAt, exposurePos, isoAt, isoPos, exposureText, visibilityText, scheduleStarts, byVisibility, zoneClock, skyProject, skyScale, starRadius, starColor, commonName, zoneOffset, zonedTime, skyObjectShown, skyObjectLabeled, recordingReport } from "./targets.js";
 
 test("sexa", () => {
   assert.equal(sexa("5 35 17"), 5 + 35 / 60 + 17 / 3600);
@@ -404,4 +404,22 @@ test("planetarium all-catalog layer by field", () => {
   assert.equal(skyObjectLabeled(10, 3, 15), false);
   assert.equal(skyObjectLabeled(99, 200, 15), true); // large in the field
   assert.equal(skyObjectLabeled(14, 1, 5), true);
+});
+
+test("recordingReport lists each check, and a failure's evidence", () => {
+  const text = recordingReport([
+    { Check: "commands", Verdict: "PASS", Summary: "the Origin knew all 3 commands sent", Detail: null },
+    { Check: "slew-azimuth", Verdict: "FAIL", Summary: "+AzmRate turned azimuth down in 1 of 1 slews", Detail: ["22:00:01 AzmRate=+5 moved -0.400° (opposite)"] },
+    { Check: "polar-align", Verdict: "NODATA", Summary: "no PolarAlignInfo recorded", Detail: null },
+    { Check: "center-here", Verdict: "INFO", Summary: "right→azimuth same sign ×2", Detail: ["…"] },
+  ]);
+  assert.equal(text, [
+    "Pass: commands. the Origin knew all 3 commands sent",
+    "Fail: slew-azimuth. +AzmRate turned azimuth down in 1 of 1 slews",
+    "Not recorded: polar-align. no PolarAlignInfo recorded",
+    "Check by eye: center-here. right→azimuth same sign ×2",
+    "",
+    "slew-azimuth:",
+    "  22:00:01 AzmRate=+5 moved -0.400° (opposite)",
+  ].join("\n"));
 });

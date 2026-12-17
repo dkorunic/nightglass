@@ -8,7 +8,7 @@
 import { Browser, Events } from "/wails/runtime.js";
 import { $, act, sliderLabels, choice, confirmBox, showAlert, showPane } from "./ui.js";
 import { activityText, connected, lastOrigin, lastTask, lastTransfer, lastUpdate, locationOK, setLastOrigin, settings } from "./app.js";
-import { darkMessage, polarOffset, polarText, updateButton, updateText } from "./targets.js";
+import { darkMessage, polarOffset, polarText, recordingReport, updateButton, updateText } from "./targets.js";
 
 // renderOrigin shows the settings the Origin reported, enabling each
 // control as SettingsOriginAdvancedFragment does; cached, it asks nothing
@@ -245,6 +245,42 @@ Events.On("logs", (ev) => {
 });
 $("#download-logs").onclick = () => act("DownloadLogs");
 $("#save-app-log").onclick = () => act("SaveAppLog");
+
+// Record Session (Nightglass's own, not the app's): every frame to and from
+// the Origin into the save folder, passwords left out, for checking
+// Nightglass against a real telescope ("originctl verify"). Stopping offers
+// that check here.
+let recording = { Active: false, Path: "" };
+function showRecording() {
+  const b = $("#record-session");
+  b.textContent = recording.Active ? "Stop Recording" : "Record Session";
+  b.classList.toggle("recording", recording.Active);
+  $("#rec-badge").hidden = !recording.Active;
+  $("#rec-badge").title = recording.Active ? `Recording to ${recording.Path}` : "";
+}
+Events.On("recording", (ev) => {
+  recording = ev.data;
+  showRecording();
+});
+setTimeout(async () => { // NIGHTGLASS_RECORD may have started one
+  const r = await act("Recording");
+  if (r) { recording = r; showRecording(); }
+}, 0);
+$("#rec-badge").onclick = () => $("#open-origin").click();
+$("#record-session").onclick = async () => {
+  if (!recording.Active) {
+    if (!(await confirmBox("Record Session?",
+      "Every message between Nightglass and the Origin is saved in the save folder until you stop, including your location " +
+      "and the telescope's serial number. Wi-Fi passwords are left out. Share the file only with people you trust.", "Record"))) return;
+    await act("StartRecording");
+    return;
+  }
+  const r = await act("StopRecording");
+  if (!r) return;
+  if ((await choice("Recording Saved", `The session is saved in ${r.Path}.`, ["Check It", "Close"])) !== 0) return;
+  const findings = await act("CheckRecording");
+  if (findings) showAlert("Recording Check", recordingReport(findings));
+};
 
 // Firmware update, as the app's Version & Updates: the status, the button,
 // release notes, the Restart Warning, and the prompt when the Origin's

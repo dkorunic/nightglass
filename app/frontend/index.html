@@ -14,6 +14,7 @@
   <header id="statusbar">
     <div class="brand">Nightglass</div>
     <span id="conn" class="badge off" title="Not connected">Not connected</span>
+    <button id="rec-badge" class="btn-ghost" hidden>REC</button>
     <div class="sep"></div>
     <button id="initialize" class="btn-primary" hidden></button>
     <button id="reinit" class="needs-conn" disabled>Re-Initialize</button>
@@ -196,6 +197,7 @@
               <button id="reboot" class="needs-conn">Reboot</button>
               <button id="download-logs" class="needs-conn">Download Origin Logs</button>
               <button id="save-app-log">Save Nightglass Log</button>
+              <button id="record-session" title="Record every message to and from the Origin into the save folder, for checking Nightglass against your telescope">Record Session</button>
               <button id="factory-reset" class="needs-conn btn-danger">Factory Reset</button>
               <button id="demo-mode" class="needs-conn">Demo Mode Initialize</button>
             </div>
