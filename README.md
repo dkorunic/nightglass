@@ -128,6 +128,39 @@ go test ./catalog -run TestSky
 Run against a real Origin, from the GUI and once with `originctl`. Items marked
 **verify** are protocol details only the hardware can confirm.
 
+### Recording a session
+
+Record the session, so the **verify** items can be checked from the frames and
+the recording kept as a test fixture. In the GUI, System → Record Session
+saves a `Nightglass-recording-<time>.jsonl` in the save folder until you stop it
+(a red REC shows in the status bar meanwhile), then offers to check it. Or:
+
+```sh
+NIGHTGLASS_RECORD=origin-session.jsonl ./nightglass      # the GUI, recording from the start, appended
+originctl -record origin-session.jsonl slew -azm 5 -for 3s   # any originctl command
+originctl verify origin-session.jsonl                    # the verdicts, with their evidence
+```
+
+A recording is JSON Lines, every frame sent and received with its time.
+Wi-Fi passwords are replaced by `[redacted]`, but it holds the site's latitude
+and longitude (Initialize, the mount's status) and the telescope's serial
+number, so share it only with people you trust. `originctl verify` reports:
+
+| Check | Item | Settles |
+|---|---|---|
+| `commands` | all | any command the Origin does not know (-1/-2; Optics is expected) fails |
+| `regulatory-domain` | 13 | `Network/SetRegulatoryDomain` accepted (the GUI sends it on connect) |
+| `focuser-limits` | 6 | `Focuser/GetPositionLimits` answers, with its values |
+| `slew-azimuth`, `slew-altitude` | 4 | a positive rate moves the axis up (single-axis slews; arrow keys or `originctl slew`) |
+| `center-here` | 10 | data only: how an image offset moved the mount; confirm once that the clicked star ends up centred |
+| `target-track` | 14 | the mount stays within 15′ of a `TargetTrack` after the first minute |
+| `polar-align` | 12 | data only: each change of the polar alignment errors, to match against the knob turned |
+| `status-fields` | all | fields Nightglass reads that the firmware never reported (read as zero), and ones it reports that Nightglass ignores |
+
+Copy a recording that passes into `origin/verify/testdata/` (named after the
+firmware, e.g. `fw1.5.6286-slew.jsonl`): `go test ./origin/verify` then
+fails if a change to a check turns it into a FAIL.
+
 1. `originctl discover` lists the telescope once (UDP 55555; firmware
    1.5.6286 announces `Identity:<id> Origin IP Address = <ip>` for each of
    its Wi-Fi and Ethernet addresses, kept once by identity). On Origin's own

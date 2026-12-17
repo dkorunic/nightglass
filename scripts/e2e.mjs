@@ -87,6 +87,17 @@ test("Origin settings in the panes: version and updates", async () => {
   // Nightglass's own log is saved on request.
   await click("#save-app-log");
   await p.until(`[...document.querySelectorAll("#toasts .toast")].some((t) => /Saved .*Nightglass-log-/.test(t.textContent))`);
+  // Record Session: asked first, shown in the status bar, checked when stopped.
+  await click("#record-session");
+  await confirm();
+  await p.until(`!${q("#rec-badge")}.hidden && ${q("#record-session")}.textContent === "Stop Recording"`);
+  await p.until(`/Nightglass-recording-/.test(${q("#rec-badge")}.title)`);
+  await click("#record-session");
+  await choose("Check It");
+  await p.until(`${q("#alert-dialog")}.open && ${q("#alert-title")}.textContent === "Recording Check"`);
+  assert.match(await text("#alert-text"), /: commands\. /);
+  await p.js(`${q("#alert-dialog")}.close()`);
+  assert.equal(await p.js(`${q("#rec-badge")}.hidden`), true);
 });
 
 test("imaging: a run, its stack, finish, the final image saved", async () => {

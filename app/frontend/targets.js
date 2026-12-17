@@ -609,3 +609,17 @@ export function skyObjectLabeled(mag, size, fov) {
   if (fov <= 8) return true;
   return mag < 99 ? mag <= (fov <= 30 ? 9 : 6) : size >= (fov * 60) / 6;
 }
+
+// recordingReport is CheckRecording's findings as an alert's text: each
+// check's verdict and summary, then the evidence of any that failed (the
+// rest is in "originctl verify").
+export function recordingReport(findings) {
+  const names = {
+    PASS: "Pass", FAIL: "Fail", INFO: "Check by eye", NODATA: "Not recorded",
+  };
+  const lines = findings.map((f) => `${names[f.Verdict] ?? f.Verdict}: ${f.Check}. ${f.Summary}`);
+  for (const f of findings.filter((f) => f.Verdict === "FAIL")) {
+    lines.push("", `${f.Check}:`, ...(f.Detail ?? []).map((d) => `  ${d}`));
+  }
+  return lines.join("\n");
+}

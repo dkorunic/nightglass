@@ -26,9 +26,13 @@ import (
 )
 
 //nolint:dupword // column-aligned: "halt   halt every task"
-const usage = `usage: originctl [-host ip[:port]] [-timeout 10s] command [flags] [args]
+const usage = `usage: originctl [-host ip[:port]] [-timeout 10s] [-record FILE] command [flags] [args]
 
+  -record FILE                      append every frame sent and received to FILE
+                                    (JSON Lines), for verify and test fixtures
   discover                          list telescopes on the network (11 s)
+  verify FILE...                    check recordings against the hardware
+                                    checklist's "verify" items (exit 1 on a FAIL)
   status                            print every module's status
   watch                             print every message until interrupted, and
                                     how the connection closes (close code)
@@ -100,6 +104,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.Usage = func() { fmt.Fprint(stderr, usage) }
 	host := fs.String("host", "", "telescope address (default: discover)")
 	timeout := fs.Duration("timeout", 10*time.Second, "connect and per-command timeout")
+	record := fs.String("record", "", "append every frame to this file (JSON Lines)")
 	if fs.Parse(args) != nil {
 		return 2
 	}
@@ -121,6 +126,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 
 		return 0
+	}
+	if cmd == "verify" {
+		return verifyFiles(rest, stdout, stderr)
 	}
 	if !commands[cmd] && !actions[cmd] {
 		fmt.Fprintf(stderr, "originctl: unknown command %q\n", cmd)
@@ -146,6 +154,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	c := origin.New(h)
 	c.Timeout, c.PollInterval = *timeout, -1
+	if *record != "" {
+		f, err := os.OpenFile(*record, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			fmt.Fprintln(stderr, "originctl:", err)
+
+			return 1
+		}
+		defer f.Close()
+		c.Trace = origin.NewTrace(f)
+		// A recording needs the mount's place around each command (verify
+		// compares them): statuses are re-asked when stale, as the GUI's
+		// are, and the link stays up a little after the command.
+		c.PollInterval = time.Second
+	}
 	// Malformed frames are queued here and printed by watch, from its own
 	// goroutine (the read loop must not block or share a writer with it).
 	bad := make(chan string, 16)
@@ -186,7 +208,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case <-ctx.Done():
 		return 1
 	}
-	if err := do(ctx, c, cmd, rest, stdout, stderr, bad); err != nil {
+	if *record != "" { // the mount's place before the command, for verify
+		for end := time.Now().Add(*timeout); time.Now().Before(end) && ctx.Err() == nil; time.Sleep(50 * time.Millisecond) {
+			if _, ok := c.Last("Mount/GetStatus"); ok {
+				break
+			}
+		}
+	}
+	err = do(ctx, c, cmd, rest, stdout, stderr, bad)
+	if *record != "" && cmd != "watch" {
+		select { // where a slew or recentre came to rest
+		case <-time.After(recordSettle):
+		case <-ctx.Done():
+		}
+	}
+	if err != nil {
 		fmt.Fprintln(stderr, "originctl:", err)
 
 		return 1
@@ -194,6 +230,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	return 0
 }
+
+// recordSettle is how long a recording command stays connected after it
+// is done: past verify's slewSettle, so a stopped mount's status is in.
+var recordSettle = 4 * time.Second
 
 var commands = map[string]bool{
 	"status": true, "watch": true, "init": true, "goto": true, "image": true, "finish": true, "cancel": true, "halt": true,
